@@ -1,4 +1,4 @@
-.PHONY: up down status nuke
+.PHONY: up down status preflight triage demo nuke
 
 up:
 	docker compose up -d
@@ -9,14 +9,24 @@ down:
 
 status:
 	@docker compose ps
-	@echo "--- PostgreSQL Target ---"
 	@psql "postgresql://postgres:pgpassword@127.0.0.1:15432/appdb" -c "SELECT version(), current_setting('wal_level');"
-	@echo "--- MySQL Source Binlog ---"
 	@docker compose exec -T source-mysql mysql -uroot -prootpassword -e "SHOW BINARY LOG STATUS;"
-	@echo "--- Debezium Connect ---"
 	@curl -s http://127.0.0.1:18083/ | jq .
 
-# Run before deleting ~/sandbox/pg-live-cutover to leave zero Docker residue
+preflight:
+	uv run python src/pg_cutover/preflight.py --target-env linux --scale-factor 20000
+
+triage:
+	uv run python src/pg_cutover/lag_triage.py
+
+demo:
+	uv run python src/pg_cutover/preflight.py --target-env linux
+	uv run python src/pg_cutover/bulk_loader.py --workers 4 --target-env linux
+	uv run python src/pg_cutover/cutover.py
+	uv run python src/pg_cutover/workload_sim.py --rate 20 --duration 10
+	uv run python src/pg_cutover/cdc_sync.py --freeze-cutover
+	uv run python src/pg_cutover/verifier.py
+
 nuke:
 	docker compose down -v --rmi all --remove-orphans
 	rm -rf .data/* .venv

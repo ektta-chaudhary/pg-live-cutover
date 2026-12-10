@@ -3,3 +3,4 @@
 __pycache__/
 *.pyc
 verification_state.json
+cdc_offset.json
