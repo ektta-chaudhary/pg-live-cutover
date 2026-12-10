@@ -30,3 +30,6 @@ demo:
 nuke:
 	docker compose down -v --rmi all --remove-orphans
 	rm -rf .data/* .venv
+
+benchmark:
+	uv run python benchmarks/run_benchmark.py --workers-list 1,2,4,8 --target-env linux
